@@ -1,7 +1,7 @@
 "use strict";
 
 const POLL_MS = 15000;
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 10000; // POLL_MS보다 짧아야 응답 없는 요청이 오류로 표시된다.
 
 const FAIL_MESSAGES = {
   INVALID: "이름, 학번, 주제를 다시 확인해 주세요. 형식이 맞지 않아 신청되지 않았어요.",
@@ -9,7 +9,7 @@ const FAIL_MESSAGES = {
   FULL: "방금 정원이 찼어요. 다른 주제를 골라 다시 신청해 주세요.",
 };
 const UNKNOWN_RESULT_MESSAGE =
-  "신청 결과를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 신청해 주세요. " +
+  "신청 결과를 확인하지 못했어요. 인터넷 연결을 확인하고 같은 내용으로 다시 신청해 주세요. " +
   "이때 '이미 신청한 학번'이라고 나오면 앞선 신청이 접수된 거예요.";
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +33,7 @@ const configured =
 const cards = new Map(); // 주제 id → 카드의 DOM 요소
 let submitting = false;
 let latestLoad = 0;
+let unconfirmedTopicId = null; // 응답을 받지 못해 접수 여부를 모르는 신청의 주제
 
 async function rpc(name, args = {}) {
   const headers = { "Content-Type": "application/json", apikey: apiKey };
@@ -90,8 +91,9 @@ function renderTopics(topics) {
       ...Array.from({ length: capacity }, (_, i) => element("span", i < applied ? "seat taken" : "seat")),
     );
     card.label.classList.toggle("full", full);
-    card.input.disabled = full;
-    if (full && card.input.checked) {
+    // 접수 여부를 모르는 주제는 마감이어도 다시 신청해 확인할 수 있게 둔다.
+    card.input.disabled = full && id !== unconfirmedTopicId;
+    if (card.input.disabled && card.input.checked) {
       card.input.checked = false;
       setError(topicField, `${title}의 정원이 찼어요. 다른 주제를 골라 주세요.`);
     }
@@ -164,22 +166,27 @@ form.addEventListener("submit", async (event) => {
   }
 
   const topicTitle = card.title.textContent;
+  const topicId = Number(card.input.value);
   submitting = true;
+  latestLoad++; // 신청 전에 보낸 조회의 응답이 화면을 바꾸지 않게 버린다.
   updateSubmitButton();
   try {
     const { ok, code } = await rpc("apply_team", {
-      p_topic_id: Number(card.input.value),
+      p_topic_id: topicId,
       p_name: name,
       p_student_id: studentId,
     });
+    if (!ok && !FAIL_MESSAGES[code]) throw new Error(`apply_team: ${code}`);
+    unconfirmedTopicId = null;
     if (ok) {
       form.reset();
       showResult(`${topicTitle} 신청이 완료됐어요.`, "success");
     } else {
-      showResult(FAIL_MESSAGES[code] || UNKNOWN_RESULT_MESSAGE, "error");
+      showResult(FAIL_MESSAGES[code], "error");
     }
   } catch (error) {
     console.error(error);
+    unconfirmedTopicId = topicId;
     showResult(UNKNOWN_RESULT_MESSAGE, "error");
   }
   submitting = false;

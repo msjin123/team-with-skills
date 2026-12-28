@@ -94,15 +94,19 @@ begin
     return json_build_object('ok', false, 'code', 'INVALID');
   end if;
 
-  if exists (select 1 from public.applications where student_id = p_student_id) then
-    return json_build_object('ok', false, 'code', 'DUPLICATE');
-  end if;
-
   if (select count(*) from public.applications where topic_id = p_topic_id) >= v_capacity then
+    -- 마감된 주제는 아무 흔적 없이 반복 호출할 수 있다. 여기서 학번만으로 DUPLICATE를
+    -- 돌려주면 누가 신청했는지 알아낼 수 있으므로, 이름까지 맞아야 알려 준다.
+    -- (응답을 받지 못한 신청자가 다시 신청해 접수 여부를 확인하는 경우)
+    if exists (
+      select 1 from public.applications where student_id = p_student_id and name = v_name
+    ) then
+      return json_build_object('ok', false, 'code', 'DUPLICATE');
+    end if;
     return json_build_object('ok', false, 'code', 'FULL');
   end if;
 
-  -- 같은 학번이 서로 다른 주제에 동시에 신청한 경우는 기본 키가 막는다.
+  -- 이미 신청한 학번은 기본 키가 막는다. 여러 주제에 동시에 신청해도 하나만 들어간다.
   insert into public.applications (topic_id, name, student_id)
   values (p_topic_id, v_name, p_student_id)
   on conflict (student_id) do nothing;
