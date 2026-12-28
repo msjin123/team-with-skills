@@ -9,13 +9,14 @@ const FAIL_MESSAGES = {
   FULL: "방금 정원이 찼어요. 다른 주제를 골라 다시 신청해 주세요.",
 };
 const UNKNOWN_RESULT_MESSAGE =
-  "신청 결과를 확인하지 못했어요. 인터넷 연결을 확인하고 같은 내용으로 다시 신청해 주세요. " +
-  "이때 '이미 신청한 학번'이라고 나오면 앞선 신청이 접수된 거예요.";
+  "신청 결과를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 신청해 주세요. " +
+  "이때 '이미 신청한 학번'이라고 나오면 앞선 신청이 접수된 거예요. " +
+  "주제가 마감돼 확인할 수 없으면 담당자에게 문의해 주세요.";
 
 const $ = (id) => document.getElementById(id);
 const form = $("form");
 const topicsBox = $("topics");
-const topicField = $("topic-field");
+const topicField = $("topic");
 const loadStatus = $("load-status");
 const retryButton = $("retry");
 const nameInput = $("name");
@@ -33,27 +34,20 @@ const configured =
 const cards = new Map(); // 주제 id → 카드의 DOM 요소
 let submitting = false;
 let latestLoad = 0;
-let unconfirmedTopicId = null; // 응답을 받지 못해 접수 여부를 모르는 신청의 주제
 
 async function rpc(name, args = {}) {
   const headers = { "Content-Type": "application/json", apikey: apiKey };
   // 예전 방식의 anon 키(JWT)만 Authorization 헤더에도 넣는다.
   if (apiKey.startsWith("eyJ")) headers.Authorization = `Bearer ${apiKey}`;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(args),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
+  const response = await fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+  return response.json();
 }
 
 function element(tag, className, text = "") {
@@ -91,9 +85,8 @@ function renderTopics(topics) {
       ...Array.from({ length: capacity }, (_, i) => element("span", i < applied ? "seat taken" : "seat")),
     );
     card.label.classList.toggle("full", full);
-    // 접수 여부를 모르는 주제는 마감이어도 다시 신청해 확인할 수 있게 둔다.
-    card.input.disabled = full && id !== unconfirmedTopicId;
-    if (card.input.disabled && card.input.checked) {
+    card.input.disabled = full;
+    if (full && card.input.checked) {
       card.input.checked = false;
       setError(topicField, `${title}의 정원이 찼어요. 다른 주제를 골라 주세요.`);
     }
@@ -110,7 +103,7 @@ function showLoadStatus(message, isError = false) {
   loadStatus.textContent = message;
   loadStatus.hidden = message === "";
   loadStatus.classList.toggle("error", isError);
-  retryButton.hidden = !isError;
+  retryButton.hidden = !(isError && configured);
 }
 
 async function loadTopics() {
@@ -134,7 +127,7 @@ async function loadTopics() {
 }
 
 function setError(field, message) {
-  $(field === topicField ? "topic-error" : `${field.id}-error`).textContent = message;
+  $(`${field.id}-error`).textContent = message;
   if (field !== topicField) field.setAttribute("aria-invalid", String(message !== ""));
 }
 
@@ -166,18 +159,16 @@ form.addEventListener("submit", async (event) => {
   }
 
   const topicTitle = card.title.textContent;
-  const topicId = Number(card.input.value);
   submitting = true;
   latestLoad++; // 신청 전에 보낸 조회의 응답이 화면을 바꾸지 않게 버린다.
   updateSubmitButton();
   try {
     const { ok, code } = await rpc("apply_team", {
-      p_topic_id: topicId,
+      p_topic_id: Number(card.input.value),
       p_name: name,
       p_student_id: studentId,
     });
     if (!ok && !FAIL_MESSAGES[code]) throw new Error(`apply_team: ${code}`);
-    unconfirmedTopicId = null;
     if (ok) {
       form.reset();
       showResult(`${topicTitle} 신청이 완료됐어요.`, "success");
@@ -186,7 +177,6 @@ form.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     console.error(error);
-    unconfirmedTopicId = topicId;
     showResult(UNKNOWN_RESULT_MESSAGE, "error");
   }
   submitting = false;
@@ -209,5 +199,4 @@ if (configured) {
   loadTopics();
 } else {
   showLoadStatus("아직 신청을 받을 준비가 되지 않았어요. (관리자: config.js에 Supabase URL과 공개 키를 넣어 주세요.)", true);
-  retryButton.hidden = true;
 }

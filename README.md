@@ -80,5 +80,6 @@ order by t.id, a.created_at;
   delete from public.applications
   where created_at between '2026-01-01 09:00+09' and '2026-01-01 09:05+09';
   ```
+- 마감된 주제는 이미 신청한 학번에도 `DUPLICATE`가 아니라 `FULL`을 돌려줍니다. 마감된 주제를 반복 호출해 누가 신청했는지 알아내는 것을 막기 위해서입니다. 신청 중 연결이 끊긴 학생이 접수 여부를 물으면 위 명단에서 확인해 주세요.
 - Supabase에 커스텀 도메인을 쓰면 `vercel.json`의 `connect-src`에 그 주소를 추가해야 합니다.
 - `index.html`을 더블클릭해 열어도 화면을 확인할 수 있습니다.

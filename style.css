@@ -110,11 +110,6 @@ legend { margin-bottom: .6rem; }
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.topic:has(input:focus-visible) {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .topic.full {
   background: transparent;
   border-color: var(--line);
@@ -141,7 +136,7 @@ legend { margin-bottom: .6rem; }
   font: inherit;
 }
 
-.field input:focus-visible, button:focus-visible {
+.topic:has(input:focus-visible), .field input:focus-visible, button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
