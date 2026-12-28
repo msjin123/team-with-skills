@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>팀빌딩 신청</title>
+  <meta name="description" content="6개 주제 중 하나를 골라 선착순으로 신청하세요.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>팀빌딩 신청</h1>
+      <p>주제 하나를 골라 선착순으로 신청하세요. 한 학번으로 한 번만 신청할 수 있고, 신청한 뒤에는 바꾸거나 취소할 수 없어요.</p>
+    </header>
+
+    <noscript><p class="notice error">신청하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+
+    <form id="form" novalidate>
+      <fieldset id="topic-field" aria-describedby="topic-error">
+        <legend>주제 선택</legend>
+        <div id="load-status" class="notice" role="status">주제를 불러오는 중이에요.</div>
+        <button id="retry" class="secondary" type="button" hidden>다시 불러오기</button>
+        <div id="topics" class="topics"></div>
+        <p id="topic-error" class="field-error"></p>
+      </fieldset>
+
+      <div class="fields">
+        <div class="field">
+          <label for="name">이름</label>
+          <input id="name" type="text" autocomplete="name" aria-describedby="name-error">
+          <p id="name-error" class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="student-id">학번 (숫자 9자리)</label>
+          <input id="student-id" type="text" inputmode="numeric" autocomplete="off" aria-describedby="student-id-error">
+          <p id="student-id-error" class="field-error"></p>
+        </div>
+      </div>
+
+      <button id="submit" type="submit" disabled>신청하기</button>
+      <div id="result" role="alert"></div>
+    </form>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
